@@ -99,3 +99,63 @@ npm run dev
 ## License
 
 You own your deployed instance. Review third-party tile/routing service terms before commercial use.
+
+```
+realtime-tracker-leaflet
+├─ backend
+│  ├─ .env
+│  ├─ package-lock.json
+│  ├─ package.json
+│  └─ src
+│     ├─ config
+│     │  └─ db.js
+│     ├─ index.js
+│     ├─ middleware
+│     │  └─ auth.js
+│     ├─ models
+│     │  ├─ Geofence.js
+│     │  ├─ Location.js
+│     │  └─ User.js
+│     ├─ routes
+│     │  ├─ auth.js
+│     │  ├─ geofences.js
+│     │  ├─ locations.js
+│     │  └─ users.js
+│     ├─ services
+│     │  └─ geofence.js
+│     └─ utils
+│        └─ smoothing.js
+├─ frontend
+│  ├─ .env
+│  ├─ dist
+│  │  ├─ assets
+│  │  │  ├─ index-Du9VvTJX.css
+│  │  │  └─ index-WOxQ5ooE.js
+│  │  └─ index.html
+│  ├─ index.html
+│  ├─ package-lock.json
+│  ├─ package.json
+│  ├─ postcss.config.js
+│  ├─ src
+│  │  ├─ App.jsx
+│  │  ├─ components
+│  │  │  ├─ Map.jsx
+│  │  │  └─ UserList.jsx
+│  │  ├─ lib
+│  │  │  ├─ api.js
+│  │  │  └─ auth.jsx
+│  │  ├─ main.jsx
+│  │  ├─ pages
+│  │  │  ├─ AdminDashboard.jsx
+│  │  │  ├─ GeofencingPage.jsx
+│  │  │  ├─ Login.jsx
+│  │  │  ├─ Register.jsx
+│  │  │  └─ UserPage.jsx
+│  │  └─ styles.css
+│  ├─ tailwind.config.js
+│  └─ vite.config.js
+├─ index.jsx
+├─ README.md
+└─ style.css
+
+```

@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
 import UserPage from './pages/UserPage.jsx';
+import GeofencingPage from './pages/GeofencingPage.jsx'; // 🔹 new page
 
 function PrivateRoute({ children, role }) {
   const { token, user } = useAuth();
@@ -24,6 +25,11 @@ export default function App() {
           <Route path="/admin" element={
             <PrivateRoute role="admin">
               <AdminDashboard />
+            </PrivateRoute>
+          } />
+          <Route path="/admin/geofencing" element={
+            <PrivateRoute role="admin">
+              <GeofencingPage />
             </PrivateRoute>
           } />
           <Route path="/user" element={

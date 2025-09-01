@@ -5,7 +5,6 @@ import { useAuth } from '../lib/auth.jsx';
 import io from 'socket.io-client';
 import MapView from '../components/Map.jsx';
 import UserList from '../components/UserList.jsx';
-import GeofencePanel from '../components/GeofencePanel.jsx';
 import { useNavigate } from 'react-router-dom';
 
 export default function AdminDashboard() {
@@ -18,12 +17,14 @@ export default function AdminDashboard() {
   const [geofence, setGeofence] = useState(null);
   const [routeToTarget, setRouteToTarget] = useState(null);
 
+  // ✅ NEW: track which users have entered geofence
+  const [geofenceVisited, setGeofenceVisited] = useState({});
+
   const [search, setSearch] = useState('');
   const [filterDate, setFilterDate] = useState(() => {
-  const today = new Date();
-  return today.toISOString().split('T')[0]; // yyyy-mm-dd
-});
-
+    const today = new Date();
+    return today.toISOString().split('T')[0]; // yyyy-mm-dd
+  });
 
   const navigate = useNavigate();
 
@@ -56,7 +57,12 @@ export default function AdminDashboard() {
     });
 
     socket.on('geofence_enter', ({ userId }) => {
-      if (userId === selected) alert('Selected user entered the geofence!');
+      // ✅ permanent tick mark
+      setGeofenceVisited(prev => ({ ...prev, [userId]: true }));
+
+      if (userId === selected) {
+        alert('Selected user entered the geofence!');
+      }
     });
 
     socket.on('geofence_update', ({ userId, geofence }) => {
@@ -137,12 +143,20 @@ export default function AdminDashboard() {
     <div className="min-h-screen p-4 md:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-        <button
-          onClick={handleLogout}
-          className="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700"
-        >
-          Logout
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => navigate('/admin/geofencing')}
+            className="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+          >
+            Geofencing
+          </button>
+          <button
+            onClick={handleLogout}
+            className="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700"
+          >
+            Logout
+          </button>
+        </div>
       </div>
 
       {/* 🔹 Search + Date Filter */}
@@ -172,8 +186,9 @@ export default function AdminDashboard() {
         <UserList
           users={finalUsers}
           selected={selected}
-          onSelect={setSelected}   // ✅ sirf select karega, route auto fetch nahi hoga
+          onSelect={setSelected}
           statuses={statuses}
+          geofenceVisited={geofenceVisited}   // ✅ pass tick info
         />
         <div className="md:col-span-2 space-y-4">
           <MapView
@@ -182,7 +197,6 @@ export default function AdminDashboard() {
             geofence={geofence}
             routeToTarget={routeToTarget}
           />
-          <GeofencePanel userId={selected} onUpdated={setGeofence} />
         </div>
       </div>
     </div>

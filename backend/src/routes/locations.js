@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import Location from '../models/Location.js';
+import Geofence from '../models/Geofence.js';
 import { authRequired } from '../middleware/auth.js';
 import { checkGeofenceEntry } from '../services/geofence.js';
 
@@ -14,11 +15,13 @@ router.post('/', authRequired, async (req, res) => {
     }
     const userId = req.user.id;
 
+    // Avoid duplicate stationary entries
     const last = await Location.findOne({ userId }).sort({ timestamp: -1 });
     if (last && status === 'stationary') {
-      const sameSpot = Math.abs(last.lat - lat) < 1e-5 &&
-                       Math.abs(last.long - long) < 1e-5 &&
-                       last.status === 'stationary';
+      const sameSpot =
+        Math.abs(last.lat - lat) < 1e-5 &&
+        Math.abs(last.long - long) < 1e-5 &&
+        last.status === 'stationary';
       if (sameSpot) {
         req.io.to('admins').emit('location_update', {
           userId,
@@ -32,6 +35,7 @@ router.post('/', authRequired, async (req, res) => {
       }
     }
 
+    // Save new location
     const loc = await Location.create({
       userId,
       lat,
@@ -40,8 +44,25 @@ router.post('/', authRequired, async (req, res) => {
       timestamp: timestamp ? new Date(timestamp) : new Date()
     });
 
+    // Check geofence entry
     const { inside, geofence } = await checkGeofenceEntry(userId, lat, long);
-    if (inside) {
+
+    if (inside && geofence) {
+      // ✅ If first time entry, mark as visited permanently
+      if (!geofence.hasVisited) {
+        geofence.hasVisited = true;
+        await geofence.save();
+
+        req.io.to('admins').emit('geofence_tick', {
+          userId,
+          geofenceId: geofence._id,
+          lat,
+          long,
+          at: Date.now()
+        });
+      }
+
+      // Emit live geofence enter event (keeps old behavior intact)
       req.io.to('admins').emit('geofence_enter', {
         userId,
         geofenceId: geofence._id,
@@ -51,6 +72,7 @@ router.post('/', authRequired, async (req, res) => {
       });
     }
 
+    // Emit live location update
     req.io.to('admins').emit('location_update', {
       userId,
       lat,
@@ -82,12 +104,14 @@ router.get('/history/:userId', authRequired, async (req, res) => {
     }
 
     const points = await Location.find(query).sort({ timestamp: 1 });
-    res.json(points.map(p => ({
-      lat: p.lat,
-      long: p.long,
-      status: p.status,
-      timestamp: p.timestamp
-    })));
+    res.json(
+      points.map((p) => ({
+        lat: p.lat,
+        long: p.long,
+        status: p.status,
+        timestamp: p.timestamp
+      }))
+    );
   } catch (e) {
     console.error(e);
     res.status(500).json({ message: 'Server error' });
