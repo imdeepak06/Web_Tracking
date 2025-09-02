@@ -154,8 +154,6 @@ realtime-tracker-leaflet
 │  │  └─ styles.css
 │  ├─ tailwind.config.js
 │  └─ vite.config.js
-├─ index.jsx
-├─ README.md
-└─ style.css
+└─ README.md
 
 ```

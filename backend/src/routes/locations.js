@@ -45,32 +45,38 @@ router.post('/', authRequired, async (req, res) => {
     });
 
     // Check geofence entry
-    const { inside, geofence } = await checkGeofenceEntry(userId, lat, long);
+    // Check geofence entries (multiple)
+const results = await checkGeofenceEntry(userId, lat, long);
 
-    if (inside && geofence) {
-      // ✅ If first time entry, mark as visited permanently
-      if (!geofence.hasVisited) {
-        geofence.hasVisited = true;
-        await geofence.save();
+for (const { inside, geofence, distance } of results) {
+  if (inside && geofence) {
+    // ✅ Mark first entry
+    if (!geofence.hasVisited) {
+      geofence.hasVisited = true;
+      await geofence.save();
 
-        req.io.to('admins').emit('geofence_tick', {
-          userId,
-          geofenceId: geofence._id,
-          lat,
-          long,
-          at: Date.now()
-        });
-      }
-
-      // Emit live geofence enter event (keeps old behavior intact)
-      req.io.to('admins').emit('geofence_enter', {
+      req.io.to("admins").emit("geofence_tick", {
         userId,
         geofenceId: geofence._id,
         lat,
         long,
-        at: Date.now()
+        distance,
+        at: Date.now(),
       });
     }
+
+    // Live enter event (every time inside)
+    req.io.to("admins").emit("geofence_enter", {
+      userId,
+      geofenceId: geofence._id,
+      lat,
+      long,
+      distance,
+      at: Date.now(),
+    });
+  }
+}
+
 
     // Emit live location update
     req.io.to('admins').emit('location_update', {

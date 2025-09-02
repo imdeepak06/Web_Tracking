@@ -45,17 +45,32 @@ router.post(
   }
 );
 
+// ✅ Delete geofence by _id (not userId)
 router.delete(
-  "/:userId",
+  "/:geofenceId",
   authRequired,
   roleRequired("admin"),
   async (req, res) => {
-    const { userId } = req.params;
-    await Geofence.findOneAndDelete({ userId });
-    req.io.to("admins").emit("geofence_update", { userId, geofence: null });
-    res.json({ ok: true });
+    try {
+      const { geofenceId } = req.params;
+
+      const gf = await Geofence.findByIdAndDelete(geofenceId);
+
+      if (!gf) {
+        return res.status(404).json({ error: "Geofence not found" });
+      }
+
+      // 🔹 Notify admins about deletion
+      req.io.to("admins").emit("geofence_update", { userId: gf.userId, geofence: null });
+
+      res.json({ ok: true });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "Server error" });
+    }
   }
 );
+
 
 // routes/geofence.js
 router.get("/", authRequired, roleRequired("admin"), async (req, res) => {

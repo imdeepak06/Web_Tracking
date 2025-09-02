@@ -89,12 +89,7 @@ export default function MapView({ points=[], stationary=[], geofence=null, route
 
       {/* Stationary points → No markers */}
 
-      {/* Geofence */}
-      {geofence && (
-        <Circle center={[geofence.targetLat, geofence.targetLong]} radius={geofence.radius}>
-          <Popup>Geofence radius: {geofence.radius} m</Popup>
-        </Circle>
-      )}
+   
 
       {/* Route to target */}
       {routeToTarget && routeToTarget.length >= 2 && <Polyline positions={routeToTarget} />}

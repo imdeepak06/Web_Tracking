@@ -1,5 +1,5 @@
 // AdminDashboard.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import io from 'socket.io-client';
@@ -14,11 +14,7 @@ export default function AdminDashboard() {
   const [points, setPoints] = useState([]);
   const [stationary, setStationary] = useState([]);
   const [statuses, setStatuses] = useState({});
-  const [geofence, setGeofence] = useState(null);
   const [routeToTarget, setRouteToTarget] = useState(null);
-
-  // ✅ NEW: track which users have entered geofence
-  const [geofenceVisited, setGeofenceVisited] = useState({});
 
   const [search, setSearch] = useState('');
   const [filterDate, setFilterDate] = useState(() => {
@@ -33,46 +29,54 @@ export default function AdminDashboard() {
     api.get('/users').then(res => setUsers(res.data));
   }, []);
 
-  // ✅ socket.io connection
+  const socket = useRef(null); // ref banaya
+
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_SERVER_URL || 'http://localhost:4000', {
-      transports: ['websocket']
-    });
-    socket.emit('register_admin');
+    // agar already connected hai toh dobara connect mat karo
+    if (!socket.current) {
+      socket.current = io(import.meta.env.VITE_SERVER_URL || "http://localhost:4000", {
+        transports: ["websocket"],
+      });
 
-    socket.on('location_update', (payload) => {
-      setStatuses(prev => ({ ...prev, [payload.userId]: 'tracking' }));
-      // 🔹 live points update sirf agar same user selected hai to
-      if (payload.userId === selected) {
-        setPoints(prev => [...prev, {
-          lat: payload.lat,
-          long: payload.long,
-          status: payload.status,
-          timestamp: payload.timestamp
-        }]);
-        if (payload.status === 'stationary') {
-          setStationary(prev => [...prev, { lat: payload.lat, long: payload.long }]);
+      socket.current.emit("register_admin");
+
+      socket.current.on("location_update", (payload) => {
+        setStatuses((prev) => ({ ...prev, [payload.userId]: "tracking" }));
+        if (payload.userId === selected) {
+          setPoints((prev) => [
+            ...prev,
+            {
+              lat: payload.lat,
+              long: payload.long,
+              status: payload.status,
+              timestamp: payload.timestamp,
+            },
+          ]);
+          if (payload.status === "stationary") {
+            setStationary((prev) => [...prev, { lat: payload.lat, long: payload.long }]);
+          }
         }
+      });
+
+      // ✅ yahan geofence events bind karo
+      socket.current.on("geofence_enter", (payload) => {
+        console.log("Geofence Entered:", payload);
+      });
+
+      socket.current.on("geofence_exit", (payload) => {
+        console.log("Geofence Exited:", payload);
+      });
+    }
+
+    return () => {
+      if (socket.current) {
+        socket.current.disconnect();
+        socket.current = null;
       }
-    });
-
-    socket.on('geofence_enter', ({ userId }) => {
-      // ✅ permanent tick mark
-      setGeofenceVisited(prev => ({ ...prev, [userId]: true }));
-
-      if (userId === selected) {
-        alert('Selected user entered the geofence!');
-      }
-    });
-
-    socket.on('geofence_update', ({ userId, geofence }) => {
-      if (userId === selected) setGeofence(geofence);
-    });
-
-    return () => socket.disconnect();
+    };
   }, [selected]);
 
-  // ✅ fetch history on demand (route button press)
+  // ✅ fetch history on demand (Show Route button)
   const fetchHistory = async (uid, date) => {
     if (!uid) return;
     let url = `/locations/history/${uid}?sinceHours=48`;
@@ -85,36 +89,17 @@ export default function AdminDashboard() {
     const res = await api.get(url);
     setPoints(res.data);
     setStationary(res.data.filter(p => p.status === 'stationary'));
-
-    // ✅ user ki geofence bhi fetch karni hai
-    const gf = await api.get('/geofences/' + uid);
-    setGeofence(gf.data);
+    return data;
   };
 
-  // ✅ route compute only when admin clicks "Show Route"
+  // ✅ compute route (date-wise)
   const computeRoute = async () => {
     if (!selected) return alert("Select a user first!");
     await fetchHistory(selected, filterDate);
 
     if (!points.length) return;
-
-    if (geofence) {
-      const last = points[points.length - 1];
-      const start = [last.long, last.lat];
-      const end = [geofence.targetLong, geofence.targetLat];
-      try {
-        const url = `https://router.project-osrm.org/route/v1/driving/${start.join(',')};${end.join(',')}?overview=full&geometries=geojson`;
-        const res = await fetch(url);
-        const json = await res.json();
-        const coords = json.routes?.[0]?.geometry?.coordinates || [];
-        setRouteToTarget(coords.map(c => [c[1], c[0]]));
-      } catch {
-        setRouteToTarget([[last.lat, last.long], [geofence.targetLat, geofence.targetLong]]);
-      }
-    } else {
-      // fallback → show path of selected date
-      setRouteToTarget(points.map(p => [p.lat, p.long]));
-    }
+    // Just show history path
+    setRouteToTarget(points.map(p => [p.lat, p.long]));
   };
 
   const handleLogout = async () => {
@@ -127,16 +112,16 @@ export default function AdminDashboard() {
     navigate('/login');
   };
 
-  // ✅ sirf active users list me dikhaye (tracking on)
+  // ✅ active users (tracking on)
   const activeUsers = users.filter(u => statuses[u._id] === 'tracking');
 
-  // ✅ agar search ho to search ke according show kare
+  // ✅ search filter
   const searchedUsers = users.filter(u =>
     u.name.toLowerCase().includes(search.toLowerCase()) ||
     u.email.toLowerCase().includes(search.toLowerCase())
   );
 
-  // ✅ final user list (agar search hai to wahi, warna active users)
+  // ✅ final list
   const finalUsers = search ? searchedUsers : activeUsers;
 
   return (
@@ -188,13 +173,11 @@ export default function AdminDashboard() {
           selected={selected}
           onSelect={setSelected}
           statuses={statuses}
-          geofenceVisited={geofenceVisited}   // ✅ pass tick info
         />
         <div className="md:col-span-2 space-y-4">
           <MapView
             points={points}
             stationary={stationary}
-            geofence={geofence}
             routeToTarget={routeToTarget}
           />
         </div>
